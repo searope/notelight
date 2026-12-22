@@ -10,6 +10,12 @@ format is detected and rebuilt by `notelight index`.
 
 ### Fixed
 
+- **Fresh installs failed to embed with tokenizers 1.0.** tokenizers 1.0.0
+  (December 2026) removed `Tokenizer.enable_truncation`, which the bge-small
+  embedder calls, so `notelight index` and `search` stopped with an
+  `AttributeError` on any new install. The dependency is now
+  `tokenizers>=0.20,<1` until the embedder moves to the 1.0 API.
+
 - **Browser app after a deploy.** GitHub Pages lets browsers reuse each file
   for 10 minutes (`Cache-Control: max-age=600`), so a returning visitor could
   get the new `index.html` with an old `app.js`. The page's service worker

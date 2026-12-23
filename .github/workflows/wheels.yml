@@ -89,9 +89,17 @@ jobs:
           path: dist
       - name: Install the wheel into a clean venv
         run: |
-          # Drop rustup/cargo from PATH so nothing could compile the extension.
-          PATH=$(echo "$PATH" | tr ':' '\n' | grep -v -i -E 'cargo|rustup' | paste -sd: -)
-          if command -v cargo; then echo "cargo is still on PATH"; exit 1; fi
+          # Make sure nothing could compile the extension: drop rustup/cargo
+          # directories from PATH, and put failing cargo/rustc/rustup shims
+          # first, because some runner images also link cargo into a shared
+          # bin directory (macOS: /usr/local/bin/cargo).
+          noRust=$(mktemp -d)  # a POSIX path on every OS, so PATH stays valid on Windows
+          for tool in cargo rustc rustup; do
+            printf '#!/bin/sh\necho "%s is blocked in the wheel smoke test" >&2\nexit 1\n' "$tool" > "$noRust/$tool"
+            chmod +x "$noRust/$tool"
+          done
+          PATH="$noRust:$(echo "$PATH" | tr ':' '\n' | grep -v -i -E 'cargo|rustup' | paste -sd: -)"
+          if cargo --version; then echo "cargo still runs"; exit 1; fi
           python -m venv "$RUNNER_TEMP/venv"
           if [ -d "$RUNNER_TEMP/venv/Scripts" ]; then bin="$RUNNER_TEMP/venv/Scripts"; else bin="$RUNNER_TEMP/venv/bin"; fi
           echo "$bin" >> "$GITHUB_PATH"

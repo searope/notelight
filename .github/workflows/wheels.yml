@@ -90,7 +90,7 @@ jobs:
       - name: Install the wheel into a clean venv
         run: |
           # Drop rustup/cargo from PATH so nothing could compile the extension.
-          PATH=$(echo "$PATH" | tr ':' '\n' | grep -v -i cargo | paste -sd: -)
+          PATH=$(echo "$PATH" | tr ':' '\n' | grep -v -i -E 'cargo|rustup' | paste -sd: -)
           if command -v cargo; then echo "cargo is still on PATH"; exit 1; fi
           python -m venv "$RUNNER_TEMP/venv"
           if [ -d "$RUNNER_TEMP/venv/Scripts" ]; then bin="$RUNNER_TEMP/venv/Scripts"; else bin="$RUNNER_TEMP/venv/bin"; fi

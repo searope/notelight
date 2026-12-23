@@ -39,7 +39,7 @@ dependencies = [
   "onnxruntime>=1.19",
   "pathspec>=0.12",
   "platformdirs>=4",
-  "tokenizers>=0.20",
+  "tokenizers>=0.20,<1",
   "typer>=0.12",
 ]
 

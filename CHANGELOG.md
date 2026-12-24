@@ -8,6 +8,12 @@ format is detected and rebuilt by `notelight index`.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-24
+
+Fixes new installs, which failed to index or search with the bge-small
+embedder after tokenizers 1.0.0 came out. Hybrid search also weighs keyword
+hits by how many query terms they contain, which changes hybrid top-10s.
+
 ### Fixed
 
 - **Fresh installs failed to embed with tokenizers 1.0.** tokenizers 1.0.0
@@ -293,7 +299,8 @@ regression test:
 - Changing the chunk size no longer empties the file cache before the new
   generation commits.
 
-[Unreleased]: https://github.com/searope/notelight/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/searope/notelight/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/searope/notelight/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/searope/notelight/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/searope/notelight/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/searope/notelight/releases/tag/v0.1.0

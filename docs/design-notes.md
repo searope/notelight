@@ -581,6 +581,10 @@ already published reproduces; `notelight eval notes2` runs set 2. The new
 queries avoid needs set 1 covers, and their author knew which hypothesis
 would be tested on them, which is recorded in the file.
 
+Set 3 (80 queries, the same mix as set 2: 24 keyword, 16 phrase, 20 question,
+20 paraphrase) was added the same way for the next fusion decision, once set
+2 had informed one: `notelight eval notes3`.
+
 ## Fusion decisions
 
 ### Keyword hits count by the query terms they contain
@@ -681,6 +685,56 @@ on both notes tune halves (−0.002 and −0.007), so it was not picked;
 trying it again needs queries that have informed no decision. Set 2's tune
 half has now informed one, and its held-out half has been run once. Numbers:
 `docs/results.md`, "Fusion: weighting vector hits (tested, not shipped)".
+
+### Coverage cubed on fresh queries: the plan
+
+Written and committed together with query set 3, before any search with it.
+
+**Question.** Should hybrid search weigh each BM25 hit by the cube of its
+query-term coverage instead of the square (`coverage_power` 3 instead of 2)?
+
+**What is already known.** On BEIR the cube is better: FiQA +0.009 nDCG@10
+(interval +0.004 to +0.014), SciFact and NFCorpus +0.003 within noise. On the
+tune halves of the notes sets it is slightly worse: −0.007 on set 1, −0.002
+on set 2. The BEIR numbers are the reason the cube is a candidate, so they
+cannot also be the evidence that confirms it. They serve as a guard, and set 3
+decides.
+
+**Candidates.** Two, scored as hybrid nDCG@10 with `scripts/fusion_lab.py`:
+
+- **C0**: BM25 hits × coverage², the default.
+- **B3**: BM25 hits × coverage³.
+
+Nothing else is tested. A higher power or one between 2 and 3 would be
+fitting the exponent to 40 queries, and each extra candidate makes a chance
+win on the tune half more likely. Weighting coverage by the terms' IDF, so
+that a missing stopword costs less than a missing name, is a different idea.
+It would need its own test.
+
+**Order and rules.**
+
+1. *Checks.* `--parity` must reproduce the core's top 10 for every query of
+   each dataset, before its scores are read. C0 and B3 on the tune halves of
+   sets 1 and 2 must reproduce the published numbers, because this run is on
+   another machine with newly computed embeddings.
+2. *Pick, on set 3's tune half.* B3 is picked if its mean nDCG@10 is above
+   C0's and no query style loses more than 0.02. Otherwise C0 is picked, and
+   a tie goes to C0.
+3. *Guard, on BEIR.* No dataset may get worse beyond noise: a paired 95%
+   interval entirely below zero on any of the three stops B3.
+4. *Held-out, once, only if B3 was picked and passed the guard.* B3 ships
+   only if the paired 95% bootstrap interval of its difference to C0 on set
+   3's held-out half (10,000 resamples, seed 0, as in `fusion_lab.py`)
+   excludes zero on the positive side. If C0 is picked, the held-out half is
+   not run and stays unspent for a later decision.
+
+These are the rules of the two earlier fusion decisions, unchanged. They are
+strict for this question: the cube only changes queries whose BM25 hits
+match some of the terms, so a difference of about 0.01 is the most to
+expect, and 40 queries resolve that only if nearly every changed query moves
+the same way. A failure to pass therefore means "not shown to help notes",
+not "shown to hurt". That is the right default, since changing the exponent
+reorders results for every user, and notes are what this tool searches.
 
 
 ## v2 spike: the core in the browser

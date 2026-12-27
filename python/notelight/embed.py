@@ -12,6 +12,7 @@ SHA-256 when downloaded, so the vectors in an index never silently change.
 from __future__ import annotations
 
 import hashlib
+import importlib
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -34,6 +35,7 @@ __all__ = [
     "ModelSpec",
     "OnnxEmbedder",
     "ensure_model_files",
+    "load_tokenizer",
     "make_embedder",
     "name_for_model_id",
 ]
@@ -227,6 +229,28 @@ def ensure_model_files(
 # --------------------------------------------------------------------------
 
 
+def load_tokenizer(path: Path, max_tokens: int, *, pad: bool = True) -> Any:
+    """Load a `tokenizer.json` for encoding, with tokenizers 0.x or 1.x.
+
+    Texts are truncated to `max_tokens`; with `pad`, `encode_batch` pads each
+    batch to its longest text. Both majors are supported because 1.x needs
+    Python 3.11, so Python 3.10 still installs 0.x. In 1.x, `Tokenizer` is only
+    the configuration and `compile()` returns the object that encodes.
+    """
+    # Typed as Any: each major's stubs lack the other's names.
+    tokenizers: Any = importlib.import_module("tokenizers")
+    tokenizer = tokenizers.Tokenizer.from_file(str(path))
+    if hasattr(tokenizer, "compile"):
+        tokenizer.truncation = tokenizers.Truncation(max_length=max_tokens)
+        if pad:
+            tokenizer.padding = tokenizers.Padding()
+        return tokenizer.compile()
+    tokenizer.enable_truncation(max_length=max_tokens)
+    if pad:
+        tokenizer.enable_padding()
+    return tokenizer
+
+
 class OnnxEmbedder:
     """Sentence embeddings with ONNX Runtime: CLS pooling, then L2 normalization.
 
@@ -265,7 +289,6 @@ class OnnxEmbedder:
         # Imported here: both are slow to import and unused by keyword-only
         # indexes, up-to-date syncs and the test suite.
         import onnxruntime as ort
-        from tokenizers import Tokenizer
 
         model_path, tokenizer_path = ensure_model_files(
             self._spec,
@@ -273,9 +296,7 @@ class OnnxEmbedder:
             offline=self._offline,
             on_download=self._on_download,
         )
-        tokenizer = Tokenizer.from_file(str(tokenizer_path))
-        tokenizer.enable_truncation(max_length=self._spec.max_tokens)
-        tokenizer.enable_padding()
+        tokenizer = load_tokenizer(tokenizer_path, self._spec.max_tokens)
         options = ort.SessionOptions()
         options.log_severity_level = 3  # errors only
         session = ort.InferenceSession(

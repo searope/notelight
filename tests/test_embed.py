@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import json
 import os
 import re
 from pathlib import Path
@@ -23,6 +24,7 @@ from notelight.embed import (
     ModelSpec,
     OnnxEmbedder,
     ensure_model_files,
+    load_tokenizer,
     make_embedder,
     name_for_model_id,
 )
@@ -140,6 +142,72 @@ def test_bge_small_end_to_end() -> None:
     # Batching and length-sorting must not change the vectors.
     alone = e.embed_documents(["A kitten is resting on the rug."])[0]
     np.testing.assert_allclose(alone, docs[2], atol=1e-4)
+
+
+def _tiny_tokenizer(path: Path) -> Path:
+    """A `tokenizer.json` with bge-small's pipeline and an eight-word vocabulary."""
+    special = ["[PAD]", "[UNK]", "[CLS]", "[SEP]"]
+    vocab = {t: i for i, t in enumerate([*special, "the", "cat", "sat", "mat"])}
+    flags = dict.fromkeys(("single_word", "lstrip", "rstrip", "normalized"), False)
+    spec = {
+        "version": "1.0",
+        "truncation": None,
+        "padding": None,
+        "added_tokens": [{"id": vocab[t], "content": t, "special": True, **flags} for t in special],
+        "normalizer": {
+            "type": "BertNormalizer",
+            "clean_text": True,
+            "handle_chinese_chars": True,
+            "strip_accents": None,
+            "lowercase": True,
+        },
+        "pre_tokenizer": {"type": "BertPreTokenizer"},
+        "post_processor": {
+            "type": "TemplateProcessing",
+            "single": [
+                {"SpecialToken": {"id": "[CLS]", "type_id": 0}},
+                {"Sequence": {"id": "A", "type_id": 0}},
+                {"SpecialToken": {"id": "[SEP]", "type_id": 0}},
+            ],
+            "pair": [
+                {"SpecialToken": {"id": "[CLS]", "type_id": 0}},
+                {"Sequence": {"id": "A", "type_id": 0}},
+                {"SpecialToken": {"id": "[SEP]", "type_id": 0}},
+                {"Sequence": {"id": "B", "type_id": 1}},
+                {"SpecialToken": {"id": "[SEP]", "type_id": 1}},
+            ],
+            "special_tokens": {
+                t: {"id": t, "ids": [vocab[t]], "tokens": [t]} for t in ("[CLS]", "[SEP]")
+            },
+        },
+        "decoder": None,
+        "model": {
+            "type": "WordPiece",
+            "unk_token": "[UNK]",
+            "continuing_subword_prefix": "##",
+            "max_input_chars_per_word": 100,
+            "vocab": vocab,
+        },
+    }
+    path.write_text(json.dumps(spec), encoding="utf-8")
+    return path
+
+
+def test_load_tokenizer_truncates_and_pads(tmp_path: Path) -> None:
+    # Runs against whichever tokenizers major is installed. CI has both: 0.x on
+    # Python 3.10, 1.x on newer Pythons. No other test that CI runs loads it.
+    path = _tiny_tokenizer(tmp_path / "tokenizer.json")
+    texts = ["The cat sat, the mat", "Cat"]
+
+    long, short = load_tokenizer(path, 5).encode_batch(texts)
+    assert list(long.ids) == [2, 4, 5, 6, 3]  # [CLS] the cat sat [SEP]
+    assert list(long.attention_mask) == [1, 1, 1, 1, 1]
+    assert list(short.ids) == [2, 5, 3, 0, 0]
+    assert list(short.attention_mask) == [1, 1, 1, 0, 0]
+    assert list(short.type_ids) == [0, 0, 0, 0, 0]
+
+    _, unpadded = load_tokenizer(path, 5, pad=False).encode_batch(texts)
+    assert list(unpadded.ids) == [2, 5, 3]
 
 
 def test_onnx_embedder_loads_lazily(tmp_path: Path) -> None:

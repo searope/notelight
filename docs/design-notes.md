@@ -886,12 +886,21 @@ the Rust source would not have:
 
 - `tokenizers` treats unassigned code points as ordinary characters, not as
   control characters (JavaScript's `\p{C}` includes them).
-- Its Unicode category tables are older than V8's. 654 code points assigned
-  since then are plain characters to it, and four changed category (U+166D
-  and U+111C9 are still punctuation to it, U+1734 and U+1171E still accents).
-  `tokenizer.js` lists them. A newer browser could add characters to the
+- Its Unicode category tables are older than V8's. In tokenizers 1.0.1, 514
+  code points assigned since then are plain characters to it, and three
+  changed category (U+111C9 is a plain character to it, U+1734 and U+1171E
+  still accents). `tokenizer.js` lists them. A newer browser could add characters to the
   first list, which only matters for scripts added to Unicode recently.
 - Lowercasing is per code point, so there is no final-sigma rule.
+
+**tokenizers 0.x and 1.x.** `embed.py` runs on both, because 1.x needs Python
+3.11 and notelight supports 3.10 (`load_tokenizer` holds the difference). The
+same sweep through 0.23.3 and 1.0.1 gives identical ids for all of the
+Markdown and for all but 142 code points: 1.x has a newer punctuation table,
+so it splits on marks such as U+2E43 that 0.x leaves inside a word. bge-small
+has no token for any of them. The browser port follows 1.x, which
+Python 3.11+ installs. The `model_id` did not change: it would force every index to
+re-embed, for text that contains one of those 142 characters.
 
 The committed fixture (`web-demo/tests/fixtures/tokenizer-cases.json`, 34
 cases) keeps the interesting cases in CI; the sweep stays a script because

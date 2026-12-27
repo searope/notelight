@@ -14,20 +14,23 @@ special tokens, truncation), checked by web-demo/tests/tokenizer.test.mjs.
 web-demo/tests/tokenizer-sweep.mjs on it: every
 Unicode code point in context, and every line and chunk-sized paragraph of
 the Markdown in this repository. It needs Node on PATH.
+
+Both need tokenizers 1.x, the version the browser port mirrors: 0.x has an older
+punctuation table and gives other ids for 142 rare code points.
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib.metadata
 import json
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Any
 
-from tokenizers import Tokenizer
-
-from notelight.embed import BGE_SMALL_EN_V15, ensure_model_files
+from notelight.embed import BGE_SMALL_EN_V15, ensure_model_files, load_tokenizer
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = ROOT / "web-demo" / "tests" / "fixtures" / "tokenizer-cases.json"
@@ -74,14 +77,15 @@ CASES = (
 )
 
 
-def tokenizer() -> Tokenizer:
+def tokenizer() -> Any:
+    version = importlib.metadata.version("tokenizers")
+    if version.startswith("0."):
+        sys.exit(f"tokenizers 1.x is needed (found {version}); see this script's docstring")
     _, path = ensure_model_files(BGE_SMALL_EN_V15)
-    tok = Tokenizer.from_file(str(path))
-    tok.enable_truncation(max_length=BGE_SMALL_EN_V15.max_tokens)
-    return tok
+    return load_tokenizer(path, BGE_SMALL_EN_V15.max_tokens, pad=False)
 
 
-def records(tok: Tokenizer, texts: list[str]) -> list[dict[str, object]]:
+def records(tok: Any, texts: list[str]) -> list[dict[str, object]]:
     out = []
     for start in range(0, len(texts), 10_000):
         batch = texts[start : start + 10_000]

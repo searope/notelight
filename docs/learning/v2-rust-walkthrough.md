@@ -254,7 +254,7 @@ unchanged. `scripts/build_wasm.py` selects it with
 
 ```powershell
 rustup target add wasm32-unknown-unknown wasm32-wasip1
-cargo install wasm-bindgen-cli --version 0.2.129 --locked   # must match Cargo.lock
+cargo install wasm-bindgen-cli --version 0.2.130 --locked   # must match Cargo.lock
 python scripts/build_wasm.py
 python -m http.server 8000 --directory web-demo
 # open http://localhost:8000 and click "Load the sample index"

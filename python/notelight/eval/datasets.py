@@ -45,8 +45,8 @@ BEIR_BASE_URL = "https://public.ukp.informatik.tu-darmstadt.de/thakur/BEIR/datas
 NOTES_NAME = "notes"
 
 #: Dataset names of the notes benchmark's query sets: `notes` is set 1,
-#: `notes2` set 2.
-NOTES_SET_NAMES: dict[str, int] = {NOTES_NAME: 1, "notes2": 2}
+#: `notes2` set 2 and `notes3` set 3.
+NOTES_SET_NAMES: dict[str, int] = {NOTES_NAME: 1, "notes2": 2, "notes3": 3}
 
 
 @dataclass(frozen=True)
@@ -267,7 +267,8 @@ def load_dataset(
     max_chars: int | None = None,
 ) -> Dataset:
     """Load a pinned BEIR dataset by name, the bundled notes benchmark
-    (`notes` for query set 1, `notes2` for set 2), or a BEIR-layout folder by path.
+    (`notes` for query set 1, `notes2` and `notes3` for sets 2 and 3), or a
+    BEIR-layout folder by path.
 
     `notes_split` and `max_chars` apply to the notes benchmark only (see
     `notelight.eval.notes.load_notes`); BEIR documents are never re-chunked.

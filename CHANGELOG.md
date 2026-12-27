@@ -8,6 +8,16 @@ format is detected and rebuilt by `notelight index`.
 
 ## [Unreleased]
 
+### Added
+
+- **Notes benchmark query set 3** (`notelight eval notes3`): 80 new queries
+  over the same pinned corpus, written and labelled by reading before any
+  search with them, with their own tune and held-out halves. First use:
+  weighting keyword hits by the cube of their query-term coverage instead of
+  the square was tested on it and not shipped (tune −0.004 nDCG@10, questions
+  −0.033), so hybrid ranking is unchanged. See `docs/results.md`, "Fusion:
+  coverage cubed on fresh queries (tested, not shipped)".
+
 ### Changed
 
 - **tokenizers 1.x is supported.** The bge-small embedder works with

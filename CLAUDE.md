@@ -152,13 +152,19 @@ C++, x64/x86 build tools, Windows SDK).
   (`scripts/make_notes_corpus.py --check`), so later doc edits do not move
   the labels. Decisions and numbers are in `docs/design-notes.md`, "Notes
   benchmark decisions".
-- Query sets: `notes` is set 1 (82 queries), `notes2` is set 2 (80, field
-  `"set": 2`, appended after set 1). Set 1's halves have informed several
-  decisions; set 2's tune half has informed one (vector-side weighting, not
-  shipped) and its held-out half has been run once. A new decision is best
-  made on a new set 3, written the same way. `docs/results.md`, "Fusion:
-  weighting vector hits", lists what was tried; coverage³ on the BM25 side is
-  the open lead for FiQA's hybrid < vectors gap.
+- Query sets: `notes` is set 1 (82 queries), `notes2` is set 2 and `notes3`
+  is set 3 (80 each, field `"set"`, appended in order). Set 1's halves have
+  informed several decisions; set 2's tune half has informed one (vector-side
+  weighting, not shipped) and its held-out half has been run once; set 3's
+  tune half has informed one (coverage³ instead of coverage², not shipped).
+  **Set 3's held-out half has never been run**: keep it for one final check of
+  a setting chosen beforehand. A new decision should pick on the tune half of
+  a new set 4, written the same way.
+- Fusion variants already tried and not shipped: `docs/results.md`, the three
+  "Fusion: ..." sections. Coverage³ came out slightly behind on all
+  three tune halves (questions lose), so the exponent stays at 2; don't spend
+  another set on it. The untested lead for FiQA's hybrid < vectors gap is
+  IDF-weighted coverage (design notes, "Coverage cubed: the result").
   `scripts/fusion_lab.py` reruns every candidate in Python (run `--parity`
   first; it must match the core's top 10 on every query). Add a new
   candidate there before touching the core.

@@ -19,8 +19,8 @@ is relevant to a query when its lines overlap a labelled passage (see
 `Dataset.judged_ranking`).
 
 Queries come in sets over the same corpus. Set 1 is the original benchmark;
-set 2 was added once set 1's halves had informed several decisions. A set is
-never edited after its first run; new queries go into a new set.
+sets 2 and 3 were each added once the earlier sets had informed a decision. A
+set is never edited after its first run; new queries go into a new set.
 """
 
 from __future__ import annotations
@@ -47,7 +47,7 @@ NOTES_DIR = Path(__file__).with_name("notes")
 NOTES_SPLITS: tuple[str, ...] = ("tune", "heldout", "all")
 
 #: Query sets. A query without a `set` field belongs to set 1.
-NOTES_SETS: tuple[int, ...] = (1, 2)
+NOTES_SETS: tuple[int, ...] = (1, 2, 3)
 
 #: Query styles, in report order.
 NOTES_STYLES: tuple[str, ...] = ("keyword", "phrase", "question", "paraphrase")

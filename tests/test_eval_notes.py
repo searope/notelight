@@ -35,6 +35,7 @@ from notelight.eval import (
     ndcg_at_k,
     recall_at_k,
 )
+from notelight.eval.datasets import NOTES_SET_NAMES
 from notelight.eval.notes import NOTES_DIR, Passage
 
 # --------------------------------------------------------------------------
@@ -154,7 +155,7 @@ def test_load_notes_query_sets(tmp_path: Path) -> None:
     assert second.fingerprint != first.fingerprint
     assert load_notes(split="all", query_set=2, max_chars=20, folder=folder).name == "notes2-all@20"
     with pytest.raises(DatasetNotAvailableError, match="unknown query set"):
-        load_notes(query_set=3, folder=folder)
+        load_notes(query_set=4, folder=folder)
 
 
 def test_chunks_cover_the_passages_they_overlap(notes_folder: Path) -> None:
@@ -288,6 +289,7 @@ def test_load_dataset_routes_notes() -> None:
     assert ds.name == "notes-heldout@600"
     assert load_dataset("notes").name == "notes-tune"
     assert load_dataset("notes2", notes_split="all").name == "notes2-all"
+    assert load_dataset("notes3", notes_split="heldout").name == "notes3-heldout"
     with pytest.raises(DatasetNotAvailableError, match="notes benchmark only"):
         load_dataset("scifact", max_chars=600)
 
@@ -315,7 +317,7 @@ def _bundled() -> dict[str, Any]:
 
 def test_bundled_benchmark_loads_and_its_splits_partition_it() -> None:
     assert NOTES_SPLITS == ("tune", "heldout", "all")
-    assert NOTES_SETS == (1, 2)
+    assert NOTES_SETS == (1, 2, 3)
     seen: set[str] = set()
     for query_set in NOTES_SETS:
         tune = load_notes(split="tune", query_set=query_set)
@@ -327,6 +329,7 @@ def test_bundled_benchmark_loads_and_its_splits_partition_it() -> None:
         assert seen.isdisjoint(every.queries)
         seen |= set(every.queries)
     assert len(seen) == len(_bundled()["queries"])
+    assert set(NOTES_SET_NAMES.values()) == set(NOTES_SETS)
 
 
 def test_bundled_splits_alternate_within_each_style() -> None:

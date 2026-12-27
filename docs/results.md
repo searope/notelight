@@ -132,6 +132,12 @@ with the package (`python/notelight/eval/notes/`).
   author knew set 1's results and the hypothesis to be tested, which the
   held-out half and BEIR are there to check. `notelight eval notes` is
   still set 1, so the numbers above reproduce.
+- **Query set 3** (`notelight eval notes3`): 80 more, the same mix and the
+  same rules, once set 2 had informed a decision too. Committed with the
+  next plan before any search with them (commit `0b448a1`). Their author
+  knew the earlier results and the hypothesis, and had read the queries of
+  sets 1 and 2 to avoid repeating their needs. Only the tune half has been
+  run.
 
 **Limits.** The benchmark is small: 41 queries per half, and 5 paraphrases
 per half. Paired differences under about 0.04 nDCG@10 are within noise, and
@@ -334,8 +340,79 @@ on BEIR (hybrid nDCG@10, difference to the default and its 95% interval):
   gap where the vectors are the better retriever. Sharper keyword weighting
   (B3) helps all three BEIR sets, FiQA outside noise (0.385, still below
   0.403), but it lost on both notes tune halves (−0.002 on set 2, −0.007 on
-  set 1), so it was not picked. It is the lead for a next attempt, which
-  would need queries that have not yet informed a decision.
+  set 1), so it was not picked. It was the lead for a next attempt, on
+  queries that had not yet informed a decision; see the next section.
+
+### Fusion: coverage cubed on fresh queries (tested, not shipped)
+
+The one open lead from the section above was B3: weigh each BM25 hit by
+coverage³ instead of coverage², which gains 0.009 on FiQA. Query set 3 was
+written to decide it. The plan (design notes, "Coverage cubed on fresh
+queries: the plan") was committed with the queries, before any search with
+them: two candidates only, the same pick and ship rules as before, BEIR as a
+guard, and the held-out half run only if B3 won on tune.
+
+It did not. Hybrid on set 3's **tune** half (40 queries):
+
+| Candidate | nDCG@10 | keyword | phrase | question | paraphrase | vs default (95% CI) | better / worse |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **default (coverage²), kept** | 0.624 | 0.633 | 0.876 | 0.748 | 0.286 | | |
+| B3 (coverage³) | 0.619 | 0.639 | 0.878 | 0.715 | 0.294 | −0.004 (−0.018 to +0.007) | 6 / 4 |
+
+B3 fails the pick rule twice: its mean is lower, and questions lose 0.033,
+more than the 0.02 any style may lose. So the default stays, and the
+**held-out half was not run**; it is still unspent for a later decision.
+
+B3 on all three tune halves (set 1's had already informed earlier decisions
+when B3 was first run on it):
+
+| Tune half | queries | B3 vs default (95% CI) | better / worse |
+|---|---:|---:|---:|
+| set 1 | 41 | −0.007 (−0.020 to +0.001) | 3 / 7 |
+| set 2 | 40 | −0.002 (−0.004 to +0.000) | 0 / 2 |
+| set 3 | 40 | −0.004 (−0.018 to +0.007) | 6 / 4 |
+| all three | 121 | −0.004 (−0.011 to +0.001) | 9 / 13 |
+
+For information, BEIR (hybrid nDCG@10) came out exactly as published in the
+section above, on newly computed embeddings:
+
+| | SciFact | NFCorpus | FiQA |
+|---|---:|---:|---:|
+| default (coverage²) | 0.719 | 0.358 | 0.376 |
+| B3 (coverage³) | 0.722 | 0.361 | 0.385 |
+| difference (95% CI) | +0.003 (−0.004 to +0.010) | +0.003 (−0.000 to +0.006) | +0.009 (+0.004 to +0.014) |
+| queries better / worse | 23 / 13 | 55 / 23 | 122 / 56 |
+
+- **No single half shows a loss outside noise, but none shows a gain.** The
+  three point the same way, and pooled the interval leaves room for a gain
+  of at most 0.001.
+- **The loss is in the questions.** Pooled over the three halves, questions
+  lose 0.019 (−0.041 to −0.002; 31 queries, 4 better, 9 worse), while
+  keywords (0.000), phrases (+0.001) and paraphrases (+0.002) do not move.
+  Two queries make up about three quarters of that loss (−0.22 each, one in
+  set 1 and one in set 3), and this split was looked at after the result, so
+  take it as a description, not a test.
+- **Why questions.** A passage that answers a question rarely repeats its
+  question words. For `how long does re-indexing an unchanged folder take?`
+  the README passage with the answer is BM25's fourth hit with half the
+  terms; it lacks "how", "does", "take" and "indexing". Its weight drops from
+  1/4 to 1/8, and it falls from rank 5 out of the top 10 (−0.217). The cube
+  treats a missing "does" like a missing name. On FiQA, where BM25 is the
+  much weaker retriever, cutting its weight has helped each time; on these
+  docs BM25 is the stronger one, and the same cut costs answers.
+- **Keywords fused are below BM25 again.** On set 3's tune half, keyword
+  queries score 0.633 fused and 0.714 with BM25 alone. The difference between
+  the two on the five halves run so far is −0.078 and +0.077 (set 1, tune and
+  held-out), −0.020 and +0.014 (set 2), and −0.081 (set 3, tune). That is 12
+  to 14 queries each time and no consistent sign, so it stays an
+  observation.
+
+For reference, set 3's tune half with the default settings: `ternary+int8`
+0.433, `bm25` 0.555, `hybrid` 0.624 nDCG@10. These runs used a different
+machine from the one under [Setup](#setup) (Xeon W-2191B, ONNX Runtime 1.32)
+with newly computed embeddings. The Python copy matched the core's top 10 on
+every tune query and every BEIR query, and the published tune numbers for
+sets 1 and 2 came out the same to three decimals.
 
 ### Tuning: chunk size and phrase weight
 
@@ -469,10 +546,12 @@ notelight eval notes --max-chars 600 --phrase-boost 4       # one sweep cell
 notelight eval notes --coverage-power 0                     # plain RRF fusion
 notelight eval notes --split heldout                        # the held-out half
 notelight eval notes2                                       # query set 2, tune half
+notelight eval notes3                                       # query set 3, tune half
 
 # fusion variants without changing the core (see the script's docstring)
 python scripts/fusion_lab.py notes2 --split tune --parity   # the copy matches the core?
 python scripts/fusion_lab.py notes2 --split tune --cands C0,V1,V2,V3,B3
+python scripts/fusion_lab.py notes3 --split tune --cands C0,B3
 ```
 
 Tune on the tune half. Run the held-out half once, for settings chosen

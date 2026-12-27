@@ -6,11 +6,12 @@ compared to the default with a paired bootstrap. `--parity` first checks that
 the copy returns exactly the core's top 10 for every query; run it before
 trusting any number from here.
 
-    python scripts/fusion_lab.py notes2 --split tune --parity
-    python scripts/fusion_lab.py notes2 --split tune --cands C0,V1,V2,V3,B3
+    python scripts/fusion_lab.py notes3 --split tune --parity
+    python scripts/fusion_lab.py notes3 --split tune --cands C0,B3
     python scripts/fusion_lab.py fiqa --cands C0,B3 --json fiqa.json
 
-Datasets: scifact, nfcorpus, fiqa, notes (query set 1) and notes2 (set 2).
+Datasets: scifact, nfcorpus, fiqa, notes (query set 1), notes2 and notes3 (sets
+2 and 3).
 It uses the same cached embeddings and indexes as `notelight eval` (needs the
 cached bge-small). Candidates, as tested in `docs/results.md`, "Fusion:
 weighting vector hits (tested, not shipped)"; c1 is the share of distinct
@@ -155,7 +156,7 @@ def bootstrap(diffs: list[float], n: int = 10_000, seed: int = 0) -> tuple[float
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    ap.add_argument("dataset", help="scifact, nfcorpus, fiqa, notes or notes2")
+    ap.add_argument("dataset", help="scifact, nfcorpus, fiqa, notes, notes2 or notes3")
     ap.add_argument("--split", default="tune", help="notes only: tune, heldout or all")
     ap.add_argument("--parity", action="store_true", help="check C0 against the core and stop")
     ap.add_argument("--cands", default="C0", help=f"comma-separated, from {', '.join(CANDS)}")

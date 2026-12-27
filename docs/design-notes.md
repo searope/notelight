@@ -682,8 +682,9 @@ So nothing changed, and two things are left. FiQA's gap cannot be closed
 from the vector side. Coverage³ on the keyword side moves FiQA from 0.376 to
 0.385 (outside noise) and helps SciFact and NFCorpus a little, but it lost
 on both notes tune halves (−0.002 and −0.007), so it was not picked;
-trying it again needs queries that have informed no decision. Set 2's tune
-half has now informed one, and its held-out half has been run once. Numbers:
+trying it again needed queries that had informed no decision (it was tried;
+see "Coverage cubed: the result"). Set 2's tune half has now informed one, and
+its held-out half has been run once. Numbers:
 `docs/results.md`, "Fusion: weighting vector hits (tested, not shipped)".
 
 ### Coverage cubed on fresh queries: the plan
@@ -735,6 +736,32 @@ expect, and 40 queries resolve that only if nearly every changed query moves
 the same way. A failure to pass therefore means "not shown to help notes",
 not "shown to hurt". That is the right default, since changing the exponent
 reorders results for every user, and notes are what this tool searches.
+
+### Coverage cubed: the result
+
+The cube lost on set 3's tune half, so nothing changed: 0.619 against 0.624
+(−0.004, interval −0.018 to +0.007; 6 queries better, 4 worse), with
+questions down 0.033, past the 0.02 limit. By the rule C0 was picked and the
+held-out half was not run. The checks passed first: the Python copy matched
+the core on every query, and the published tune numbers of sets 1 and 2
+reproduced.
+
+That is the third tune half on which the cube came out slightly behind.
+Pooled over all 121 queries it is −0.004 (−0.011 to +0.001), and the loss is
+in the questions (−0.019, most of it from two queries). Passages that answer
+a question tend to lack its question words ("how", "does", "take"), and
+coverage counts those like any other term: a passage with half the terms
+keeps a quarter of its weight with the square and an eighth with the cube.
+So the exponent stays at 2, and it is not worth another query set. FiQA's gap
+to the vectors (0.376 against 0.403) stays as a known limit of the default.
+
+What is left is the idea set aside in the plan: measure coverage by the
+terms' IDF, so that a missing stopword costs little and a missing name costs
+a lot. The questions above suggest it could help both notes and FiQA, but that
+is a guess from queries already looked at. Testing it can use set 3's
+held-out half once, for the final check; its tune half has now informed a
+decision. Numbers: `docs/results.md`, "Fusion: coverage cubed on fresh
+queries (tested, not shipped)".
 
 
 ## v2 spike: the core in the browser

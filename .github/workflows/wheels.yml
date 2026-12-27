@@ -62,6 +62,8 @@ jobs:
       fail-fast: false
       matrix:
         # Oldest and newest supported Python, natively on each platform.
+        # Apple-silicon smoke runs on macos-15: macos-latest (macos-26 arm64)
+        # often found no runner in Dec 2026, which blocked publishing.
         # Intel macOS stops at 3.13: onnxruntime 1.24+ ships no x86_64 macOS
         # wheels, and 1.23 has none for 3.14.
         include:
@@ -71,8 +73,8 @@ jobs:
           - { os: ubuntu-24.04-arm, target: aarch64, artifact: wheels-ubuntu-latest-aarch64, python: "3.14" }
           - { os: windows-latest, target: x64, artifact: wheels-windows-latest-x64, python: "3.10" }
           - { os: windows-latest, target: x64, artifact: wheels-windows-latest-x64, python: "3.14" }
-          - { os: macos-latest, target: aarch64, artifact: wheels-macos-latest-aarch64, python: "3.10" }
-          - { os: macos-latest, target: aarch64, artifact: wheels-macos-latest-aarch64, python: "3.14" }
+          - { os: macos-15, target: aarch64, artifact: wheels-macos-latest-aarch64, python: "3.10" }
+          - { os: macos-15, target: aarch64, artifact: wheels-macos-latest-aarch64, python: "3.14" }
           - { os: macos-15-intel, target: x86_64, artifact: wheels-macos-latest-x86_64, python: "3.10" }
           - { os: macos-15-intel, target: x86_64, artifact: wheels-macos-latest-x86_64, python: "3.13" }
     defaults:

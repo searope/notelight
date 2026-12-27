@@ -4,6 +4,12 @@ name: Wheels
 # sdist, then installs each wheel into a clean venv and runs the CLI. Publishing
 # to PyPI happens only for version tags, via trusted publishing, and only after
 # every smoke test passes.
+#
+# GitHub is short of macOS runners (since Nov 2026, on every arm64 label): a job
+# that gets none within 15 minutes is cancelled, which fails the run. So macOS
+# uses as few jobs as it can: one builds both wheels, and one per architecture
+# tests both Pythons. If a job is still cancelled, `gh run rerun <id> --failed`
+# reruns only that job; the tag does not have to move.
 on:
   push:
     tags: ["v*"]
@@ -25,7 +31,7 @@ concurrency:
 
 jobs:
   wheels:
-    name: Build ${{ matrix.target }} on ${{ matrix.os }}
+    name: Build ${{ matrix.target }}${{ matrix.target2 && format(' and {0}', matrix.target2) }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -34,12 +40,7 @@ jobs:
           - { os: ubuntu-latest, target: x86_64, manylinux: auto }
           - { os: ubuntu-latest, target: aarch64, manylinux: auto }
           - { os: windows-latest, target: x64 }
-          # macos-15 here, in npm.yml and in model-check.yml: macos-latest
-          # (macos-26 arm64) often found no runner in Dec 2026, which blocked
-          # publishing. ci.yml keeps macos-latest because branch protection
-          # requires its job names.
-          - { os: macos-15, target: aarch64 }
-          - { os: macos-15, target: x86_64 }
+          - { os: macos-latest, target: aarch64, target2: x86_64 }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -50,6 +51,11 @@ jobs:
           target: ${{ matrix.target }}
           manylinux: ${{ matrix.manylinux }}
           args: --release --out dist
+      - uses: PyO3/maturin-action@v1
+        if: matrix.target2
+        with:
+          target: ${{ matrix.target2 }}
+          args: --release --out dist
       - uses: actions/upload-artifact@v7
         with:
           name: wheels-${{ matrix.os }}-${{ matrix.target }}
@@ -59,13 +65,14 @@ jobs:
   # PyPI, no Rust on PATH and no source builds allowed. The hashing embedder
   # keeps it offline apart from pip (no model download).
   smoke:
-    name: Smoke ${{ matrix.target }} on ${{ matrix.os }}, Python ${{ matrix.python }}
+    name: Smoke ${{ matrix.target }} on ${{ matrix.os }}, Python ${{ matrix.python }}${{ matrix.python2 && format(' and {0}', matrix.python2) }}
     needs: wheels
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        # Oldest and newest supported Python, natively on each platform.
+        # Oldest and newest supported Python, natively on each platform. The
+        # macOS jobs run both (python2), and pick their wheel out of two.
         # Intel macOS stops at 3.13: onnxruntime 1.24+ ships no x86_64 macOS
         # wheels, and 1.23 has none for 3.14.
         include:
@@ -75,24 +82,23 @@ jobs:
           - { os: ubuntu-24.04-arm, target: aarch64, artifact: wheels-ubuntu-latest-aarch64, python: "3.14" }
           - { os: windows-latest, target: x64, artifact: wheels-windows-latest-x64, python: "3.10" }
           - { os: windows-latest, target: x64, artifact: wheels-windows-latest-x64, python: "3.14" }
-          - { os: macos-15, target: aarch64, artifact: wheels-macos-15-aarch64, python: "3.10" }
-          - { os: macos-15, target: aarch64, artifact: wheels-macos-15-aarch64, python: "3.14" }
-          - { os: macos-15-intel, target: x86_64, artifact: wheels-macos-15-x86_64, python: "3.10" }
-          - { os: macos-15-intel, target: x86_64, artifact: wheels-macos-15-x86_64, python: "3.13" }
+          - { os: macos-15, target: aarch64, artifact: wheels-macos-latest-aarch64, wheel: "*_arm64.whl", python: "3.10", python2: "3.14" }
+          - { os: macos-15-intel, target: x86_64, artifact: wheels-macos-latest-aarch64, wheel: "*_x86_64.whl", python: "3.10", python2: "3.13" }
     defaults:
       run:
         shell: bash
     steps:
       # No checkout: the test must not see the repository's python/ sources.
-      - uses: actions/setup-python@v7
-        with:
-          python-version: ${{ matrix.python }}
       - uses: actions/download-artifact@v8
         with:
           name: ${{ matrix.artifact }}
           path: dist
-      - name: Install the wheel into a clean venv
+      - name: Write the smoke test
         run: |
+          cat > "$RUNNER_TEMP/smoke.sh" <<'EOF'
+          # usage: smoke.sh <python version> <wheel glob>, with that Python on PATH
+          set -euo pipefail
+          python --version | grep -F "Python $1."
           # Make sure nothing could compile the extension: drop rustup/cargo
           # directories from PATH, and put failing cargo/rustc/rustup shims
           # first, because some runner images also link cargo into a shared
@@ -104,28 +110,39 @@ jobs:
           done
           PATH="$noRust:$(echo "$PATH" | tr ':' '\n' | grep -v -i -E 'cargo|rustup' | paste -sd: -)"
           if cargo --version; then echo "cargo still runs"; exit 1; fi
-          python -m venv "$RUNNER_TEMP/venv"
-          if [ -d "$RUNNER_TEMP/venv/Scripts" ]; then bin="$RUNNER_TEMP/venv/Scripts"; else bin="$RUNNER_TEMP/venv/bin"; fi
-          echo "$bin" >> "$GITHUB_PATH"
+
+          work="$RUNNER_TEMP/smoke-$1"
+          python -m venv "$work/venv"
+          if [ -d "$work/venv/Scripts" ]; then bin="$work/venv/Scripts"; else bin="$work/venv/bin"; fi
           ls dist
-          "$bin/python" -m pip install --only-binary=:all: dist/*.whl
-      - name: notelight version
-        run: notelight version
-      - name: Index and search a tiny folder (hashing embedder)
-        working-directory: ${{ runner.temp }}
-        env:
-          NOTELIGHT_HOME: ${{ runner.temp }}/notelight-home
-        run: |
+          "$bin/python" -m pip install --only-binary=:all: dist/$2
+          "$bin/notelight" version
+
+          # Index and search a tiny folder (hashing embedder).
+          export NOTELIGHT_HOME="$work/notelight-home"
+          cd "$work"
           mkdir -p notes/runbooks
           printf '# Release\n\n## Hotfixes\n\nTag the commit, build the wheels, publish to PyPI.\n' > notes/runbooks/release.md
           printf '# Garden\n\nWater the tomatoes every morning in July.\n' > notes/garden.txt
-          notelight index notes --embedder hashing
-          notelight search "publish hotfix wheels" -f notes -k 2
-          notelight search "publish hotfix wheels" -f notes -k 2 --json > hits.json
-          python -c "import json; hits = json.load(open('hits.json', encoding='utf-8'))['results']; assert hits[0]['path'] == 'runbooks/release.md', hits; print('top hit:', hits[0]['location'])"
-          notelight status --json > /dev/null
-      - name: The MCP server imports
-        run: python -c "import notelight.mcp_server as m; print('mcp server ok', m.__name__)"
+          "$bin/notelight" index notes --embedder hashing
+          "$bin/notelight" search "publish hotfix wheels" -f notes -k 2
+          "$bin/notelight" search "publish hotfix wheels" -f notes -k 2 --json > hits.json
+          "$bin/python" -c "import json; hits = json.load(open('hits.json', encoding='utf-8'))['results']; assert hits[0]['path'] == 'runbooks/release.md', hits; print('top hit:', hits[0]['location'])"
+          "$bin/notelight" status --json > /dev/null
+          "$bin/python" -c "import notelight.mcp_server as m; print('mcp server ok', m.__name__)"
+          EOF
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install, index and search on Python ${{ matrix.python }}
+        run: bash "$RUNNER_TEMP/smoke.sh" "${{ matrix.python }}" "${{ matrix.wheel || '*.whl' }}"
+      - uses: actions/setup-python@v7
+        if: matrix.python2
+        with:
+          python-version: ${{ matrix.python2 }}
+      - name: Install, index and search on Python ${{ matrix.python2 }}
+        if: matrix.python2
+        run: bash "$RUNNER_TEMP/smoke.sh" "${{ matrix.python2 }}" "${{ matrix.wheel }}"
 
   sdist:
     name: Build and test the sdist

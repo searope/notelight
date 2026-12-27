@@ -16,7 +16,7 @@ Live: <https://searope.github.io/notelight/>, deployed from `main` by
 
 ```powershell
 rustup target add wasm32-unknown-unknown
-cargo install wasm-bindgen-cli --version 0.2.129 --locked   # the version in Cargo.lock
+cargo install wasm-bindgen-cli --version 0.2.130 --locked   # the version in Cargo.lock
 python scripts/build_wasm.py                                # writes web-demo/pkg/
 python scripts/vendor_ort.py                                # writes web-demo/vendor/onnxruntime-web/ (pinned, verified)
 python scripts/vendor_pdfjs.py                              # writes web-demo/vendor/pdfjs/ (pinned, verified)

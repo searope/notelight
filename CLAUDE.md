@@ -65,7 +65,7 @@ $env:PROPTEST_CASES=20000; cargo test --release -p notelight-core --test propert
 
 # WebAssembly (v2); runners are set in .cargo/config.toml
 rustup target add wasm32-unknown-unknown wasm32-wasip1
-cargo install wasm-bindgen-cli --version 0.2.129 --locked   # must equal Cargo.lock's wasm-bindgen
+cargo install wasm-bindgen-cli --version 0.2.130 --locked   # must equal Cargo.lock's wasm-bindgen
 cargo test --target wasm32-unknown-unknown -p notelight-wasm --test node   # JS API under Node
 cargo test --target wasm32-wasip1 -p notelight-core --lib                  # core unit tests as wasm32
 python scripts/build_wasm.py                                              # web-demo/pkg + size report

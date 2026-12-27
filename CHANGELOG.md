@@ -8,6 +8,15 @@ format is detected and rebuilt by `notelight index`.
 
 ## [Unreleased]
 
+### Changed
+
+- **tokenizers 1.x is supported.** The bge-small embedder works with
+  `tokenizers>=0.20,<2`: 1.x on Python 3.11+, 0.x on Python 3.10, which 1.x
+  does not support. Existing indexes stay valid. Token ids are the same in
+  both except for text with one of 142 rare characters, mostly punctuation
+  from recent Unicode versions, which 1.x splits on. The browser app's
+  tokenizer now follows 1.x. New `notelight.embed.load_tokenizer`.
+
 ## [0.3.0] - 2026-12-24
 
 Fixes new installs, which failed to index or search with the bge-small

@@ -23,30 +23,28 @@ const PUNCTUATION = /[!-/:-@[-`{-~]|\p{P}/u; // ASCII punctuation, or Unicode P*
 const MARK = /\p{Mn}/u;
 
 // Characters assigned in newer Unicode versions than the category tables in
-// `tokenizers`, which therefore treats them as unassigned: not control, not
-// punctuation, not an accent to strip. The JavaScript engine knows them, so
-// they are exempted here. Found by sweeping every code point through both
-// tokenizers (scripts/make_tokenizer_fixture.py --sweep); hex ranges.
+// `tokenizers` 1.x, which therefore treats them as unassigned: not control,
+// not an accent to strip. (Its punctuation table is newer, so no punctuation
+// is listed.) U+111C9 is older but became an accent since. The JavaScript
+// engine knows them, so they are exempted here. Found by sweeping every code
+// point through both tokenizers (scripts/make_tokenizer_fixture.py --sweep);
+// hex ranges.
 const NEWER_UNICODE = (
-  "61d 7fd 890-891 897-89f 8ca-8e2 9fd-9fe a76 afa-aff b55 c04 c3c c77 c84 " +
-  "d00 d3b-d3c d81 eba ece 180f 1885-1886 1abf-1add 1ae0-1aeb " +
-  "1b4e-1b4f 1b7d-1b7f 1df6-1dfb 2e43-2e4f 2e52-2e5d a82c a8c5 a8ff a9bd " +
-  "10d24-10d27 10d69-10d6e 10eab-10ead 10ed0 10efa-10eff 10f46-10f50 " +
-  "10f55-10f59 10f82-10f89 11070 11073-11074 110c2 110cd 111cf 1123e " +
-  "11241 1133b 113bb-113c0 113ce 113d0 113d2 113d4-113d5 113d7-113d8 " +
-  "113e1-113e2 11438-1143f 11442-11444 11446 1144b-1144f 1145a-1145b " +
-  "1145d-1145e 11660-1166c 116b9 1182f-11837 11839-1183b 1193b-1193c " +
-  "1193e 11943-11946 119d4-119d7 119da-119db 119e0 119e2 11a01-11a0a " +
-  "11a33-11a38 11a3b-11a47 11a51-11a56 11a59-11a5b 11a8a-11a96 11a98-11a9c " +
-  "11a9e-11aa2 11b00-11b09 11b60 11b62-11b64 11b66 11be1 11c30-11c36 " +
-  "11c38-11c3d 11c3f 11c41-11c45 11c70-11c71 11c92-11ca7 11caa-11cb0 " +
-  "11cb2-11cb3 11cb5-11cb6 11d31-11d36 11d3a 11d3c-11d3d 11d3f-11d45 11d47 " +
-  "11d90-11d91 11d95 11d97 11ef3-11ef4 11ef7-11ef8 11f00-11f01 11f36-11f3a " +
-  "11f40 11f42-11f4f 11f5a 11fff 12ff1-12ff2 13430-13440 13447-13455 " +
-  "1611e-16129 1612d-1612f 16d6d-16d6f 16e97-16e9a 16f4f 16fe2 16fe4 " +
-  "1cf00-1cf2d 1cf30-1cf46 1e000-1e006 1e008-1e018 1e01b-1e021 1e023-1e024 " +
-  "1e026-1e02a 1e08f 1e130-1e136 1e2ae 1e2ec-1e2ef 1e4ec-1e4ef 1e5ee-1e5ef " +
-  "1e5ff 1e6e3 1e6e6 1e6ee-1e6ef 1e6f5 1e944-1e94a 1e95e-1e95f"
+  "7fd 890-891 897-89f 8ca-8e2 9fe afa-aff b55 c04 c3c d00 d3b-d3c d81 eba " +
+  "ece 180f 1885-1886 1abf-1add 1ae0-1aeb 1df6-1dfb a82c a8c5 a8ff a9bd " +
+  "10d24-10d27 10d69-10d6d 10eab-10eac 10ed0 10efa-10eff 10f46-10f50 " +
+  "10f82-10f85 11070 11073-11074 110c2 110cd 111c9 111cf 1123e 11241 1133b " +
+  "113bb-113c0 113ce 113d0 113d2 113e1-113e2 11438-1143f 11442-11444 11446 " +
+  "1145e 1182f-11837 11839-1183a 1193b-1193c 1193e 11943 119d4-119d7 " +
+  "119da-119db 119e0 11a01-11a0a 11a33-11a38 11a3b-11a3e 11a47 11a51-11a56 " +
+  "11a59-11a5b 11a8a-11a96 11a98-11a99 11b60 11b62-11b64 11b66 11c30-11c36 " +
+  "11c38-11c3d 11c3f 11c92-11ca7 11caa-11cb0 11cb2-11cb3 11cb5-11cb6 " +
+  "11d31-11d36 11d3a 11d3c-11d3d 11d3f-11d45 11d47 11d90-11d91 11d95 11d97 " +
+  "11ef3-11ef4 11f00-11f01 11f36-11f3a 11f40 11f42 11f5a 13430-13440 " +
+  "13447-13455 1611e-16129 1612d-1612f 16f4f 16fe4 1cf00-1cf2d 1cf30-1cf46 " +
+  "1e000-1e006 1e008-1e018 1e01b-1e021 1e023-1e024 1e026-1e02a 1e08f " +
+  "1e130-1e136 1e2ae 1e2ec-1e2ef 1e4ec-1e4ef 1e5ee-1e5ef 1e6e3 1e6e6 " +
+  "1e6ee-1e6ef 1e6f5 1e944-1e94a"
 )
   .split(" ")
   .map((r) => r.split("-").map((h) => parseInt(h, 16)))
@@ -68,9 +66,7 @@ function inRanges(ranges, cp) {
 const isNewer = (ch) => inRanges(NEWER_UNICODE, ch.codePointAt(0));
 
 // Characters whose category changed after those tables: `tokenizers` still
-// sees U+166D and U+111C9 as punctuation (Po), and U+1734 and U+1171E as
-// accents to strip (Mn).
-const OLD_PUNCTUATION = new Set(["\u{166d}", "\u{111c9}"]);
+// sees U+1734 and U+1171E as accents to strip (Mn).
 const OLD_MARK = new Set(["\u{1734}", "\u{1171e}"]);
 
 /** Code point ranges `tokenizers` treats as CJK ideographs. */
@@ -89,10 +85,8 @@ const isCjk = (cp) => CJK.some(([lo, hi]) => cp >= lo && cp <= hi);
 const isWhitespace = (ch) => ch === "\t" || ch === "\n" || ch === "\r" || WHITESPACE.test(ch);
 const isControl = (ch) =>
   ch !== "\t" && ch !== "\n" && ch !== "\r" && OTHER.test(ch) && !isNewer(ch);
-const isPunctuation = (ch) =>
-  OLD_PUNCTUATION.has(ch) || (PUNCTUATION.test(ch) && !isNewer(ch) && !OLD_MARK.has(ch));
-const isMark = (ch) =>
-  OLD_MARK.has(ch) || (MARK.test(ch) && !isNewer(ch) && !OLD_PUNCTUATION.has(ch));
+const isPunctuation = (ch) => PUNCTUATION.test(ch) && !isNewer(ch) && !OLD_MARK.has(ch);
+const isMark = (ch) => OLD_MARK.has(ch) || (MARK.test(ch) && !isNewer(ch));
 
 function unsupported(what) {
   return new Error(`unsupported tokenizer.json: ${what}`);

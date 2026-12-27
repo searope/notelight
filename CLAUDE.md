@@ -197,8 +197,9 @@ C++, x64/x86 build tools, Windows SDK).
   every load, prefix, CLS, L2, `modelId`); change both together, then re-run
   `scripts/make_sample_index.py` (rebuilds the sample with bge-small and the
   parity fixture). `tokenizer.js` must stay token-identical to HF
-  `tokenizers`: run `scripts/make_tokenizer_fixture.py --sweep` after any
-  change to it. onnxruntime-web is pinned in `scripts/vendor_ort.py` (tarball
+  `tokenizers` 1.x (0.x, which Python 3.10 installs, differs on 142 rare code
+  points): run `scripts/make_tokenizer_fixture.py --sweep` after any change to
+  it or a tokenizers bump. onnxruntime-web is pinned in `scripts/vendor_ort.py` (tarball
   SHA-512 + per-file SHA-256); bumping it means new hashes and new
   measurements. Decisions and numbers: design notes, "v2: query embeddings in
   the browser".

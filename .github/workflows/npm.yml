@@ -68,14 +68,18 @@ jobs:
   # checkout, `npm install <tarball>`, then search the committed sample index
   # (hybrid top 10 equal to the Python CLI's) and type-check the declarations.
   smoke:
-    name: Smoke on ${{ matrix.os }}, Node ${{ matrix.node }}
+    name: Smoke on ${{ matrix.os }}, Node ${{ matrix.node }}${{ matrix.node2 && format(' and {0}', matrix.node2) }}
     needs: package
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         node: [22, 24]
+        # One macOS job runs both Nodes: GitHub is short of macOS runners (see
+        # wheels.yml), and a job that gets none fails the run.
+        include:
+          - { os: macos-latest, node: 22, node2: 24 }
     defaults:
       run:
         shell: bash
@@ -93,6 +97,12 @@ jobs:
           name: npm-package
           path: dist/npm
       - run: python scripts/smoke_npm.py dist/npm/notelight-wasm-*.tgz
+      - uses: actions/setup-node@v6
+        if: matrix.node2
+        with:
+          node-version: ${{ matrix.node2 }}
+      - if: matrix.node2
+        run: python scripts/smoke_npm.py dist/npm/notelight-wasm-*.tgz
 
   publish:
     name: Publish to npm
